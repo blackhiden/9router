@@ -288,6 +288,7 @@ The following features are MIBP fork additions, not present in upstream `decolua
 - **`docs/SPECIFICATION.md`**: Feature specifications
 - **`docs/ROADMAP.md`**: Feature roadmap
 - **`docs/TESTING.md`**: Testing strategy
+- **`docs/MERGE-PRESERVATION.md`**: Fork-only feature index + merge-conflict rules
 - **`session.md`**: Session continuity (objective, decisions, discoveries)
 - **`CHANGELOG.md`**: Release notes (mirrors upstream)
 - **`CONTRIBUTING.md`**: Contribution guidelines

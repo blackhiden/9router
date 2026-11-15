@@ -130,6 +130,7 @@ re-verify after.
 | **dompurify security override** | `package.json` `overrides.dompurify` + the direct `dompurify` dependency |
 | **MIBP branding** | `README.md`, `docker-compose.yml`, `.env.example`, the `MIBP Edition` link in `src/app/(dashboard)/dashboard/profile/page.js` |
 | **Cline free-tier models** | `open-sse/providers/registry/cline.js` `authModes: ["oauth","apikey"]` + `cline-free/*` models; `open-sse/shared/clineAuth.js` product headers |
+| **Request Timeout (system + per-provider)** | `open-sse/config/requestTimeout.js` (contract), `settingsRepo.js` `requestTimeoutMs`, `overrides/route.js` `timeoutMs`, `chat.js`/`chatCore.js` threading, the four executors' `requestTimeoutMs ?? …` line, `ping.js` probe budget, Profile + `CustomConfigCard.js` UI. **Full index: `docs/MERGE-PRESERVATION.md`** |
 
 ---
 
