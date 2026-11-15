@@ -107,3 +107,4 @@ merge-upstream.md
 docs/flowrelease.md
 roadmap-creator.md
 roadmap-worktree.md
+merge-worktrees.sh
