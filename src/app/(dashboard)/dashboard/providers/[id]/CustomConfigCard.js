@@ -2,12 +2,15 @@
 
 import { useCallback, useEffect, useState } from "react";
 import PropTypes from "prop-types";
-import { Card, Badge } from "@/shared/components";
+import { Card, Badge, Toggle } from "@/shared/components";
 import { useNotificationStore } from "@/store/notificationStore";
 
 // Mirrors the server-side gate in /api/providers/[id]/overrides — client check is UX only
 const BLOCKED_HEADERS = ["host", "content-length", "content-type", "connection", "transfer-encoding", "authorization", "cookie"];
 const HEADER_NAME_RE = /^[A-Za-z0-9-]+$/;
+// Mirrors open-sse/config/requestTimeout.js (client check is UX only; the API is the gate)
+const TIMEOUT_MIN_MS = 1000;
+const TIMEOUT_MAX_MS = 600000;
 
 export default function CustomConfigCard({ providerId }) {
   const notify = useNotificationStore();
@@ -16,6 +19,12 @@ export default function CustomConfigCard({ providerId }) {
   const [builtin, setBuiltin] = useState({});
   const [hasOverride, setHasOverride] = useState(false);
   const [saving, setSaving] = useState(false);
+  // Request Timeout (ROADMAP §2.6) — toggle defaults OFF = use the system value.
+  const [timeoutEnabled, setTimeoutEnabled] = useState(false);
+  const [timeoutValue, setTimeoutValue] = useState("");
+  const [timeoutSaved, setTimeoutSaved] = useState(null);
+  const [systemTimeoutMs, setSystemTimeoutMs] = useState(null);
+  const [builtinTimeoutMs, setBuiltinTimeoutMs] = useState(null);
 
   useEffect(() => {
     let cancelled = false;
@@ -30,6 +39,15 @@ export default function CustomConfigCard({ providerId }) {
         setBuiltin(builtinHeaders);
         setRows(headerRows.length ? headerRows : [{ name: "", value: "" }]);
         setHasOverride(Object.keys(data.headers || {}).length > 0);
+
+        // Timeout state: an override present means the toggle is ON.
+        const overrideMs = data.timeoutMs ?? null;
+        setSystemTimeoutMs(data.systemTimeoutMs ?? null);
+        setBuiltinTimeoutMs(data.builtinTimeoutMs ?? null);
+        setTimeoutSaved(overrideMs);
+        setTimeoutEnabled(overrideMs != null);
+        // Pre-fill with the override, else the value that is actually in force.
+        setTimeoutValue(String(overrideMs ?? data.builtinTimeoutMs ?? data.systemTimeoutMs ?? ""));
       })
       .catch(() => {});
     return () => { cancelled = true; };
@@ -62,29 +80,55 @@ export default function CustomConfigCard({ providerId }) {
 
     setSaving(true);
     try {
+      // `timeoutMs` is sent as a number when the toggle is ON and null when OFF,
+      // which is how the API distinguishes "override" from "clear".
+      let timeoutMs = null;
+      if (timeoutEnabled) {
+        const raw = String(timeoutValue).trim();
+        const parsed = Number(raw);
+        if (!/^\d+$/.test(raw) || !Number.isInteger(parsed) || parsed < TIMEOUT_MIN_MS || parsed > TIMEOUT_MAX_MS) {
+          notify.error(`Request timeout must be a whole number between ${TIMEOUT_MIN_MS} and ${TIMEOUT_MAX_MS} ms`);
+          return;
+        }
+        timeoutMs = parsed;
+      }
+
       const res = await fetch(`/api/providers/${providerId}/overrides`, {
         method: "PUT",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ headers }),
+        body: JSON.stringify({ headers, timeoutMs }),
       });
       if (!res.ok) {
         const err = await res.json().catch(() => ({}));
         notify.error(err.error || "Failed to save");
         return;
       }
+      const saved = await res.json().catch(() => ({}));
       setHasOverride(Object.keys(headers).length > 0);
-      notify.success("Custom headers saved");
+      setTimeoutSaved(saved.timeoutMs ?? timeoutMs);
+      notify.success("Custom configuration saved");
     } finally {
       setSaving(false);
     }
-  }, [rows, builtin, providerId, notify]);
+  }, [rows, builtin, providerId, notify, timeoutEnabled, timeoutValue]);
 
   const resetToBuiltin = () => {
     setRows(Object.entries(builtin).map(([name, value]) => ({ name, value })));
   };
 
-  // Only render when there is something to customize: registry headers or existing overrides
-  if (Object.keys(builtin).length === 0 && !hasOverride) return null;
+  // Turning the toggle ON pre-fills the value actually in force, so the user edits
+  // a real number instead of an empty box. Turning it OFF keeps the text (so an
+  // accidental toggle doesn't lose it) but the save will clear the override.
+  const onToggleTimeout = (next) => {
+    setTimeoutEnabled(next);
+    if (next && !String(timeoutValue).trim()) {
+      setTimeoutValue(String(builtinTimeoutMs ?? systemTimeoutMs ?? ""));
+    }
+  };
+
+  // The card must render for providers with no registry headers too — the timeout
+  // control is reachable everywhere (ROADMAP §2.6 FEAT-007).
+  const hasHeaderSection = Object.keys(builtin).length > 0 || hasOverride;
 
   return (
     <Card padding="xs">
@@ -95,9 +139,12 @@ export default function CustomConfigCard({ providerId }) {
       >
         <div className="flex items-center gap-2">
           <span className="material-symbols-outlined text-primary text-[20px]">tune</span>
-          <span className="text-sm font-semibold">Custom Headers</span>
+          <span className="text-sm font-semibold">Custom Configuration</span>
           {hasOverride && (
-            <Badge variant="success" size="sm">Active</Badge>
+            <Badge variant="success" size="sm">Headers</Badge>
+          )}
+          {timeoutSaved != null && (
+            <Badge variant="success" size="sm">Timeout</Badge>
           )}
         </div>
         <span className="material-symbols-outlined text-text-muted">
@@ -107,6 +154,51 @@ export default function CustomConfigCard({ providerId }) {
 
       {expanded && (
         <div className="mt-3 border-t border-border pt-3">
+          {/* Request Timeout — per-provider override, default OFF */}
+          <div className="flex flex-col gap-2 pb-3 border-b border-border/50">
+            <div className="flex items-start justify-between gap-3">
+              <div className="flex-1 min-w-0">
+                <p className="text-sm font-medium">Request Timeout</p>
+                <p className="text-xs text-text-muted">
+                  {timeoutEnabled
+                    ? "This provider uses its own timeout instead of the system default."
+                    : `Using the effective default${
+                        builtinTimeoutMs ?? systemTimeoutMs
+                          ? ` (${builtinTimeoutMs ?? systemTimeoutMs} ms)`
+                          : ""
+                      }. Turn on to override for this provider only.`}
+                </p>
+              </div>
+              <Toggle checked={timeoutEnabled} onChange={onToggleTimeout} disabled={saving} size="sm" />
+            </div>
+
+            {timeoutEnabled && (
+              <div className="flex flex-col gap-1 pt-1">
+                <input
+                  type="number"
+                  min={TIMEOUT_MIN_MS}
+                  max={TIMEOUT_MAX_MS}
+                  step={1}
+                  value={timeoutValue}
+                  onChange={(e) => setTimeoutValue(e.target.value)}
+                  placeholder="60000"
+                  className="w-40 rounded-md border border-border bg-background px-2 py-1.5 text-sm focus:border-primary focus:outline-none"
+                />
+                <p className="text-xs text-text-muted">
+                  Milliseconds to wait for the provider&apos;s first response ({TIMEOUT_MIN_MS}–
+                  {TIMEOUT_MAX_MS}). Does not limit total stream duration.
+                </p>
+                {builtinTimeoutMs != null && timeoutValue && Number(timeoutValue) < builtinTimeoutMs && (
+                  <p className="text-xs text-amber-500">
+                    Lower than this provider&apos;s registry default of {builtinTimeoutMs} ms.
+                  </p>
+                )}
+              </div>
+            )}
+          </div>
+
+          {hasHeaderSection && (
+          <>
           <div className="flex flex-col gap-2">
             {rows.map((row, i) => {
               const overridden = row.name.trim() in builtin && row.value !== builtin[row.name.trim()];
@@ -170,6 +262,21 @@ export default function CustomConfigCard({ providerId }) {
               </button>
             </div>
           </div>
+          </>
+          )}
+
+          {!hasHeaderSection && (
+            <div className="mt-3 flex justify-end">
+              <button
+                type="button"
+                disabled={saving}
+                onClick={save}
+                className="rounded-md bg-primary px-3 py-1.5 text-xs font-medium text-white hover:opacity-90 disabled:opacity-50"
+              >
+                {saving ? "Saving..." : "Save"}
+              </button>
+            </div>
+          )}
         </div>
       )}
     </Card>
