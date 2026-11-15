@@ -99,6 +99,7 @@ export class BedrockExecutor extends BaseExecutor {
     signal,
     log,
     proxyOptions = null,
+    requestTimeoutMs = null,
   }) {
     const resolved = await resolveAwsCredentials(credentials, { log });
 
@@ -126,7 +127,7 @@ export class BedrockExecutor extends BaseExecutor {
     const connectCtrl = new AbortController();
     const connectTimer = setTimeout(
       () => connectCtrl.abort(new Error("Bedrock fetch connect timeout")),
-      this.config?.timeoutMs || FETCH_CONNECT_TIMEOUT_MS,
+      requestTimeoutMs ?? this.config?.timeoutMs ?? FETCH_CONNECT_TIMEOUT_MS,
     );
     const fetchSignal = signal ? AbortSignal.any([signal, connectCtrl.signal]) : connectCtrl.signal;
     let response;

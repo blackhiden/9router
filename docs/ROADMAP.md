@@ -165,28 +165,34 @@ A slow or black-holed provider therefore either hangs for the full 60 s default 
 - **D5 — Model test.** `pingModelByKind` must derive its abort budget from the effective timeout instead of the hardcoded 15 s, otherwise a user raising the timeout above 15 s sees no effect on "Test model".
 - **D6 — UI placement.** System setting goes in a new card on the Profile page next to the existing Network card (`profile/page.js:1571`). The per-provider toggle goes in `CustomConfigCard.js` (already the per-provider override surface) rather than a new component.
 
-#### Open questions (must be answered before FEAT-003/FEAT-005)
+#### Open questions — RESOLVED 2026-11-15 (FEAT-001)
 
-1. **Units and default.** Milliseconds is assumed (consistent with `headroomTimeoutMs`, `pxpipeTimeoutMs`). Is the default the current 60 000 ms, or a smaller user-facing default?
-2. **Allowed range.** Proposed 1 000–600 000 ms. Confirm the ceiling.
-3. **Scope of "wait until provider replay".** Response headers only (current executor behavior), or also time-to-first-token for streaming? The latter is a different mechanism (`STREAM_FIRST_CHUNK_TIMEOUT_MS`) and would widen scope.
-4. **Registry precedence.** Should a user override be allowed to *lower* a registry value that exists for a reason (e.g. `qoder` 120 000)? Proposed: yes, user wins, with a UI hint.
-5. **Connection test.** `/api/providers/[id]/test` is not mentioned in the description. In scope or not?
+All five were answered before FEAT-003/FEAT-005 started, so no later task had
+to guess. The single source of truth for the resulting constants and the
+precedence chain is `open-sse/config/requestTimeout.js` (FEAT-002).
+
+| # | Question | Decision | Rationale |
+|---|---|---|---|
+| 1 | Units and default | **Milliseconds**, default **60 000** (`REQUEST_TIMEOUT_DEFAULT_MS`) | Equal to today's `FETCH_CONNECT_TIMEOUT_MS` default, so a fresh install and every existing install behave byte-identically until a user sets a value. Consistent with `headroomTimeoutMs` / `pxpipeTimeoutMs`. |
+| 2 | Allowed range | **1 000 – 600 000 ms**, integers only (`REQUEST_TIMEOUT_MIN_MS` / `REQUEST_TIMEOUT_MAX_MS`) | The floor stops a typo from failing every request; 600 s is above every registry value (`qoder` 120 000 is the largest). Rejected values return 400 and are never persisted. |
+| 3 | Scope of "wait until provider replay" | **Time to first response headers only** — exactly what `base.js:139-157` already implements | Reuses the existing `connectTimer` + `clearTimeout` mechanism: smallest possible diff, no interaction with SSE translation. `STREAM_STALL_TIMEOUT_MS` and `STREAM_FIRST_CHUNK_TIMEOUT_MS` remain separate concerns. UI copy must say "first response", not "total request time". |
+| 4 | Registry precedence | **User override wins**, even when lowering a registry value; order is `override → registry → system → default` | A user who explicitly sets a value on a specific provider means it. The UI shows the registry value as read-only helper text so lowering `qoder`'s 120 000 is a visible, deliberate act. |
+| 5 | Connection test (`/api/providers/[id]/test`) | **Out of scope for §2.6** — keeps its own 15 s cap (`testUtils.js:539`) | Not part of the confirmed feature description, and that file has provider-specific branches that would widen the diff and the test surface. Recorded as a follow-up (REC-006) rather than silently changed. |
 
 #### Tasks
 
 | ID | Title | Status | Depends on |
 |---|---|---|---|
-| FEAT-001 | Resolve open questions 1–5 and record decisions | Pending | — |
-| FEAT-002 | Add `requestTimeoutMs` to settings defaults + validation helper | Pending | FEAT-001 |
-| FEAT-003 | Extend provider-override API to accept `timeoutMs` | Pending | FEAT-002 |
-| FEAT-004 | Resolve effective timeout in chat dispatch and thread it to executors | Pending | FEAT-002 |
-| FEAT-005 | Honor effective timeout in the model-test probe | Pending | FEAT-004 |
-| FEAT-006 | Profile page: system Request Timeout card | Pending | FEAT-002 |
-| FEAT-007 | Provider page: per-provider toggle + input in `CustomConfigCard` | Pending | FEAT-003 |
-| FEAT-008 | Create `docs/MERGE-PRESERVATION.md` and register the feature | Pending | FEAT-001 |
-| FEAT-009 | Tests (unit + route + regression) | Pending | FEAT-002…FEAT-007 |
-| FEAT-010 | Docs sync (`SPECIFICATION.md`, `ARCHITECTURE.md`, `SCHEMA.md`, `session.md`) | Pending | FEAT-009 |
+| FEAT-001 | Resolve open questions 1–5 and record decisions | ✅ Done | — |
+| FEAT-002 | Add `requestTimeoutMs` to settings defaults + validation helper | ✅ Done | FEAT-001 |
+| FEAT-003 | Extend provider-override API to accept `timeoutMs` | ✅ Done | FEAT-002 |
+| FEAT-004 | Resolve effective timeout in chat dispatch and thread it to executors | ✅ Done | FEAT-002 |
+| FEAT-005 | Honor effective timeout in the model-test probe | ✅ Done | FEAT-004 |
+| FEAT-006 | Profile page: system Request Timeout card | ✅ Done | FEAT-002 |
+| FEAT-007 | Provider page: per-provider toggle + input in `CustomConfigCard` | ✅ Done | FEAT-003 |
+| FEAT-008 | Create `docs/MERGE-PRESERVATION.md` and register the feature | ✅ Done | FEAT-001 |
+| FEAT-009 | Tests (unit + route + regression) | ✅ Done (117 tests) | FEAT-002…FEAT-007 |
+| FEAT-010 | Docs sync (`SPECIFICATION.md`, `ARCHITECTURE.md`, `SCHEMA.md`, `session.md`) | 🟡 Pending merge approval | FEAT-009 |
 
 **FEAT-001 — Resolve open questions**
 - Objective: lock units, default, range, semantics, precedence, and connection-test scope so later tasks have no ambiguity.

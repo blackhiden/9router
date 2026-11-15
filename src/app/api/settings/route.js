@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { getSettings, updateSettings } from "@/lib/localDb";
 import { applyOutboundProxyEnv } from "@/lib/network/outboundProxy";
 import { resetComboRotation } from "open-sse/services/combo.js";
+import { parseRequestTimeoutMs, requestTimeoutErrorMessage } from "open-sse/config/requestTimeout.js";
 import bcrypt from "bcryptjs";
 
 export const dynamic = "force-dynamic";
@@ -74,6 +75,19 @@ export async function PATCH(request) {
       if (!body.oidcClientSecret || !String(body.oidcClientSecret).trim()) {
         delete body.oidcClientSecret;
       }
+    }
+
+    // Request timeout is user input — reject invalid values instead of
+    // silently persisting something an executor would have to guess at.
+    if (Object.prototype.hasOwnProperty.call(body, "requestTimeoutMs")) {
+      const parsed = parseRequestTimeoutMs(body.requestTimeoutMs);
+      if (!parsed.ok) {
+        return NextResponse.json(
+          { error: requestTimeoutErrorMessage(parsed.reason) },
+          { status: 400, headers: SETTINGS_RESPONSE_HEADERS },
+        );
+      }
+      body.requestTimeoutMs = parsed.value;
     }
 
     const settings = await updateSettings(body);
