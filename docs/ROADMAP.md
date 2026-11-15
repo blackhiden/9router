@@ -106,7 +106,7 @@ _Last updated: 2026-11-15_
 
 **Done means:** manual refresh; no background jobs; no new deps.
 
-### 2.6 Request Timeout — system default + per-provider override 🟡
+### 2.6 Request Timeout — system default + per-provider override ✅
 
 **Domain:** *Request Timeout* — the connect / response-header budget for upstream provider calls. It spans several layers and is planned as one domain:
 
@@ -192,7 +192,7 @@ precedence chain is `open-sse/config/requestTimeout.js` (FEAT-002).
 | FEAT-007 | Provider page: per-provider toggle + input in `CustomConfigCard` | ✅ Done | FEAT-003 |
 | FEAT-008 | Create `docs/MERGE-PRESERVATION.md` and register the feature | ✅ Done | FEAT-001 |
 | FEAT-009 | Tests (unit + route + regression) | ✅ Done (117 tests) | FEAT-002…FEAT-007 |
-| FEAT-010 | Docs sync (`SPECIFICATION.md`, `ARCHITECTURE.md`, `SCHEMA.md`, `session.md`) | 🟡 Pending merge approval | FEAT-009 |
+| FEAT-010 | Docs sync (`SPECIFICATION.md`, `ARCHITECTURE.md`, `SCHEMA.md`, `session.md`) | ✅ Done | FEAT-009 |
 
 **FEAT-001 — Resolve open questions**
 - Objective: lock units, default, range, semantics, precedence, and connection-test scope so later tasks have no ambiguity.

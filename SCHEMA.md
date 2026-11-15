@@ -13,7 +13,7 @@ Canonical persistence reference for `src/lib/db/schema.js` (`SCHEMA_VERSION = 2`
 | Table | Primary Key | Columns & Purpose | Indexes |
 |---|---|---|---|
 | `_meta` | `key TEXT` | `value TEXT NOT NULL` — stores `schemaVersion`, metadata | — |
-| `settings` | `id INTEGER` (`CHECK id = 1`) | `data TEXT NOT NULL` — JSON merged with `DEFAULT_SETTINGS` (`settingsRepo.js`) | — |
+| `settings` | `id INTEGER` (`CHECK id = 1`) | `data TEXT NOT NULL` — JSON merged with `DEFAULT_SETTINGS` (`settingsRepo.js`). Notable keys: `requestTimeoutMs` (system-wide connect budget, ms, default 60000), `providerOverrides` (`{ [providerId]: { headers?, timeoutMs? } }`), `providerStrategies`, `comboStrategies`, `capacityAdapter`, `rtkEnabled`, `headroomEnabled` | — |
 | `providerConnections` | `id TEXT` | `provider TEXT NOT NULL`, `authType TEXT NOT NULL`, `name TEXT`, `email TEXT`, `priority INTEGER`, `isActive INTEGER DEFAULT 1`, `data TEXT NOT NULL` (tokens/keys/cooldown/proxyPool), `createdAt TEXT NOT NULL`, `updatedAt TEXT NOT NULL` | `idx_pc_provider(provider)`, `idx_pc_provider_active(provider, isActive)`, `idx_pc_priority(provider, priority)` |
 | `providerNodes` | `id TEXT` | `type TEXT`, `name TEXT`, `data TEXT NOT NULL` (`prefix`, `apiType`, `baseUrl`), `createdAt TEXT NOT NULL`, `updatedAt TEXT NOT NULL` | `idx_pn_type(type)` |
 | `proxyPools` | `id TEXT` | `isActive INTEGER DEFAULT 1`, `testStatus TEXT`, `data TEXT NOT NULL` (`name`, `proxyUrl`, `noProxy`, `type`, `strictProxy`, `lastTestedAt`, `lastError`), `createdAt TEXT NOT NULL`, `updatedAt TEXT NOT NULL` | `idx_pp_active(isActive)`, `idx_pp_status(testStatus)` |

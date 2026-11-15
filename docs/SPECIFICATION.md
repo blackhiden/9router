@@ -108,6 +108,13 @@ Privileged UI at `/dashboard` (default). Provides:
 - CLI tool configurators (OpenClaw, Cline, Copilot, Codex, OpenCode, Kilo Code, Cowork, Claude Code, etc.).
 - Cloud sync enable/sync/disable.
 - Tray controls (system tray via CLI launcher; kill via SIGTERM/SIGKILL escalation).
+- **Request Timeout** (ROADMAP §2.6): system-wide default on the Profile page and a
+  per-provider toggle + integer override on each provider page. The value bounds
+  the wait for the upstream's **first response headers** (1 000–600 000 ms,
+  default 60 000). Precedence: `providerOverrides[id].timeoutMs` → registry
+  `transport.timeoutMs` → `settings.requestTimeoutMs` → 60 000. Applies to live
+  requests and to "Test model"; it does **not** limit total stream duration
+  (that is `STREAM_STALL_TIMEOUT_MS` / `STREAM_FIRST_CHUNK_TIMEOUT_MS`).
 
 Auth: session cookie (JWT signed with `JWT_SECRET`), first-login password from `INITIAL_PASSWORD` (default `123456`, override mandatory), and derived machine-ID-based tokens for internal self-calls.
 
@@ -276,6 +283,11 @@ This build does **not** check the public npm registry for updates. Instead:
 | Streaming JSON client | Forced streaming preserved |
 | Bare-email OAuth dedup | Not deduped (Codex) |
 | Windows backslash find output | Detected + grouped by RTK |
+| Request Timeout below floor / above ceiling | Rejected with 400 at the API; never persisted |
+| Request Timeout override on a provider with custom headers | Merged, never replaced — headers survive a timeout-only save |
+| Provider with no registry headers | Timeout control still reachable (card no longer hidden) |
+| "Test model" with a raised timeout | Probe budget = effective + 2 s grace, so it is never the tighter of the two |
+| Legacy DB without `requestTimeoutMs` | Backfilled to 60 000 by `mergeWithDefaults`; no migration |
 
 ## 7. Out of Scope
 
