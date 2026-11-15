@@ -1,10 +1,41 @@
-import { getApiKeys } from "@/lib/localDb";
+import { getApiKeys, getSettings } from "@/lib/localDb";
 import { resolveProviderId } from "@/shared/constants/providers.js";
 import { unwrapClineEnvelope } from "open-sse/shared/clineEnvelope.js";
 import { UPDATER_CONFIG } from "@/shared/constants/config";
 import { getConsistentMachineId } from "@/shared/utils/machineId";
+import { PROVIDERS } from "open-sse/config/providers.js";
+import {
+  resolveEffectiveTimeoutMs,
+  resolveProbeTimeoutMs,
+} from "open-sse/config/requestTimeout.js";
 
 const CLI_TOKEN_SALT = "9r-cli-auth";
+
+/**
+ * Abort budget for the "Test model" probe.
+ *
+ * The probe calls back into this gateway, so the executor's own connect timeout
+ * also applies. It must therefore never be the tighter of the two — otherwise
+ * raising the Request Timeout setting would show no effect on the very button
+ * the user is configuring. `resolveProbeTimeoutMs` adds a fixed grace on top of
+ * the same effective value the live request path uses.
+ */
+async function resolveProbeBudgetMs(model) {
+  try {
+    const settings = await getSettings();
+    const providerId = resolveProviderId(String(model).split("/")[0]);
+    const effective = resolveEffectiveTimeoutMs({
+      overrideMs: (settings.providerOverrides || {})[providerId]?.timeoutMs,
+      registryMs: PROVIDERS[providerId]?.timeoutMs,
+      systemMs: settings.requestTimeoutMs,
+    });
+    return resolveProbeTimeoutMs(effective);
+  } catch {
+    // Fail open to the historical 15s cap: a probe must never crash because
+    // settings could not be read.
+    return 15000;
+  }
+}
 
 function createSilentWavFile() {
   const sampleRate = 16000;
@@ -57,6 +88,9 @@ async function getInternalHeaders() {
 
 export async function pingModelByKind(model, kind, baseUrl = `http://127.0.0.1:${process.env.PORT || UPDATER_CONFIG.appPort}`) {
   const headers = await getInternalHeaders();
+  // One budget for every kind (embedding/image/stt/systemone/chat) so the probe
+  // behaves the same no matter which surface the user tests.
+  const probeTimeoutMs = await resolveProbeBudgetMs(model);
   const start = Date.now();
 
   if (kind === "embedding") {
@@ -64,7 +98,7 @@ export async function pingModelByKind(model, kind, baseUrl = `http://127.0.0.1:$
       method: "POST",
       headers,
       body: JSON.stringify({ model, input: "test" }),
-      signal: AbortSignal.timeout(15000),
+      signal: AbortSignal.timeout(probeTimeoutMs),
     });
     const latencyMs = Date.now() - start;
     const rawText = await res.text().catch(() => "");
@@ -87,7 +121,7 @@ export async function pingModelByKind(model, kind, baseUrl = `http://127.0.0.1:$
       method: "POST",
       headers,
       body: JSON.stringify({ model, prompt: "test" }),
-      signal: AbortSignal.timeout(15000),
+      signal: AbortSignal.timeout(probeTimeoutMs),
     });
     const latencyMs = Date.now() - start;
     const rawText = await res.text().catch(() => "");
@@ -116,7 +150,7 @@ export async function pingModelByKind(model, kind, baseUrl = `http://127.0.0.1:$
       method: "POST",
       headers: Object.fromEntries(Object.entries(headers).filter(([key]) => key.toLowerCase() !== "content-type")),
       body: form,
-      signal: AbortSignal.timeout(15000),
+      signal: AbortSignal.timeout(probeTimeoutMs),
     });
     const latencyMs = Date.now() - start;
     const rawText = await res.text().catch(() => "");
@@ -146,7 +180,7 @@ export async function pingModelByKind(model, kind, baseUrl = `http://127.0.0.1:$
           probe: { type: "noul", instructions: "Is the customer reporting a billing problem?" },
         },
       }),
-      signal: AbortSignal.timeout(15000),
+      signal: AbortSignal.timeout(probeTimeoutMs),
     });
     const latencyMs = Date.now() - start;
     const rawText = await res.text().catch(() => "");
@@ -178,7 +212,7 @@ export async function pingModelByKind(model, kind, baseUrl = `http://127.0.0.1:$
       stream: false,
       messages: [{ role: "user", content: "hi" }],
     }),
-    signal: AbortSignal.timeout(15000),
+    signal: AbortSignal.timeout(probeTimeoutMs),
   });
   const latencyMs = Date.now() - start;
 
