@@ -185,14 +185,14 @@ precedence chain is `open-sse/config/requestTimeout.js` (FEAT-002).
 |---|---|---|---|
 | FEAT-001 | Resolve open questions 1–5 and record decisions | ✅ Done | — |
 | FEAT-002 | Add `requestTimeoutMs` to settings defaults + validation helper | ✅ Done | FEAT-001 |
-| FEAT-003 | Extend provider-override API to accept `timeoutMs` | Pending | FEAT-002 |
-| FEAT-004 | Resolve effective timeout in chat dispatch and thread it to executors | Pending | FEAT-002 |
-| FEAT-005 | Honor effective timeout in the model-test probe | Pending | FEAT-004 |
-| FEAT-006 | Profile page: system Request Timeout card | Pending | FEAT-002 |
-| FEAT-007 | Provider page: per-provider toggle + input in `CustomConfigCard` | Pending | FEAT-003 |
-| FEAT-008 | Create `docs/MERGE-PRESERVATION.md` and register the feature | Pending | FEAT-001 |
-| FEAT-009 | Tests (unit + route + regression) | Pending | FEAT-002…FEAT-007 |
-| FEAT-010 | Docs sync (`SPECIFICATION.md`, `ARCHITECTURE.md`, `SCHEMA.md`, `session.md`) | Pending | FEAT-009 |
+| FEAT-003 | Extend provider-override API to accept `timeoutMs` | ✅ Done | FEAT-002 |
+| FEAT-004 | Resolve effective timeout in chat dispatch and thread it to executors | ✅ Done | FEAT-002 |
+| FEAT-005 | Honor effective timeout in the model-test probe | ✅ Done | FEAT-004 |
+| FEAT-006 | Profile page: system Request Timeout card | ✅ Done | FEAT-002 |
+| FEAT-007 | Provider page: per-provider toggle + input in `CustomConfigCard` | ✅ Done | FEAT-003 |
+| FEAT-008 | Create `docs/MERGE-PRESERVATION.md` and register the feature | ✅ Done | FEAT-001 |
+| FEAT-009 | Tests (unit + route + regression) | ✅ Done (117 tests) | FEAT-002…FEAT-007 |
+| FEAT-010 | Docs sync (`SPECIFICATION.md`, `ARCHITECTURE.md`, `SCHEMA.md`, `session.md`) | 🟡 Pending merge approval | FEAT-009 |
 
 **FEAT-001 — Resolve open questions**
 - Objective: lock units, default, range, semantics, precedence, and connection-test scope so later tasks have no ambiguity.
