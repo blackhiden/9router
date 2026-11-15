@@ -11,6 +11,8 @@ import { handleAntigravityQuotaError, clearAntigravityStrikes } from "../service
 import { getSettings } from "@/lib/localDb";
 import { getModelInfo, getComboModels } from "../services/model.js";
 import { handleChatCore } from "open-sse/handlers/chatCore.js";
+import { resolveEffectiveTimeoutMs } from "open-sse/config/requestTimeout.js";
+import { PROVIDERS } from "open-sse/config/providers.js";
 import { DEFAULT_HEADROOM_URL } from "@/lib/headroom/detect";
 import { getTransform as getPxpipeTransform } from "@/lib/pxpipe/loader.js";
 import { appendPxpipeEvent } from "@/lib/pxpipe/events.js";
@@ -372,6 +374,13 @@ async function handleSingleModelChat(body, modelStr, clientRawRequest = null, re
       },
       // Per-provider user overrides (custom headers / connect timeout) from settings
       providerOverrides: (chatSettings.providerOverrides || {})[provider] || null,
+      // Effective connect budget (time to first response headers). Resolved once here
+      // so executors stay provider-agnostic: override → registry → system → default.
+      requestTimeoutMs: resolveEffectiveTimeoutMs({
+        overrideMs: (chatSettings.providerOverrides || {})[provider]?.timeoutMs,
+        registryMs: PROVIDERS[provider]?.timeoutMs,
+        systemMs: chatSettings.requestTimeoutMs,
+      }),
       // Detect source format by endpoint + body
       sourceFormatOverride: request?.url ? detectFormatByEndpoint(new URL(request.url).pathname, body) : null,
       onCredentialsRefreshed: async (newCreds) => {
