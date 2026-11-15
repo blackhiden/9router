@@ -1,7 +1,7 @@
 # Merge Preservation — Fork-Only Features
 
-**Purpose.** This fork (`9router-mibp-version`) carries features that upstream
-`decolua/9router` does not have. An upstream or MIBP merge can silently delete
+**Purpose.** This fork (`9router-blackhiden-version`) carries features that upstream
+`decolua/9router` or `mipb/9router` do not have. An upstream or MIBP merge can silently delete
 them during conflict resolution. This document is the **single index** of those
 features, the files/symbols that implement them, and the tests that guard them.
 
