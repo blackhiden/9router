@@ -1,5 +1,6 @@
 import { getAdapter } from "../driver.js";
 import { parseJson, stringifyJson } from "../helpers/jsonCol.js";
+import { REQUEST_TIMEOUT_DEFAULT_MS, normalizeRequestTimeoutMs } from "open-sse/config/requestTimeout.js";
 
 const DEFAULT_MITM_ROUTER_BASE = "http://localhost:20128";
 const DEFAULT_HEADROOM_URL = process.env.HEADROOM_URL || "http://localhost:8787";
@@ -66,6 +67,10 @@ const DEFAULT_SETTINGS = {
   pxpipeAutoInstall: true,
   pxpipeMinChars: 25000,
   pxpipeTimeoutMs: 15000,
+  // System-wide budget for waiting on an upstream's first response headers.
+  // Per-provider overrides live in providerOverrides[id].timeoutMs.
+  // Precedence + units: open-sse/config/requestTimeout.js (ROADMAP §2.6).
+  requestTimeoutMs: REQUEST_TIMEOUT_DEFAULT_MS,
   // Per-provider user header overrides applied at dispatch: { [providerId]: { headers: {..} } }
   providerOverrides: {},
 };
@@ -92,6 +97,9 @@ export function mergeWithDefaults(raw) {
       }
     }
   }
+  // A persisted value outside the supported range (or garbage written by an
+  // older/hand-edited DB) must never reach an executor — collapse to default.
+  merged.requestTimeoutMs = normalizeRequestTimeoutMs(merged.requestTimeoutMs);
   if (merged.capacityAdapter && typeof merged.capacityAdapter === "object") {
     for (const capKey of Object.keys(merged.capacityAdapter)) {
       const entry = merged.capacityAdapter[capKey];
