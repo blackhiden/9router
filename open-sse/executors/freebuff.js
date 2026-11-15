@@ -739,7 +739,7 @@ export class FreebuffExecutor extends BaseExecutor {
     return injectEndTurnTool(body);
   }
 
-  async execute({ model, body, stream, credentials, signal, log, proxyOptions = null }) {
+  async execute({ model, body, stream, credentials, signal, log, proxyOptions = null, requestTimeoutMs = null }) {
     const token = credentials?.accessToken;
     if (!token) {
       throw new Error("Freebuff requires a connected Freebuff login (no access token found)");
@@ -807,7 +807,7 @@ export class FreebuffExecutor extends BaseExecutor {
         const bodyStr = JSON.stringify(transformedBody);
 
         const connectCtrl = new AbortController();
-        const timeoutMs = this.config?.timeoutMs || FETCH_CONNECT_TIMEOUT_MS;
+        const timeoutMs = requestTimeoutMs ?? this.config?.timeoutMs ?? FETCH_CONNECT_TIMEOUT_MS;
         const connectTimer = setTimeout(() => connectCtrl.abort(new Error("fetch connect timeout")), timeoutMs);
         const mergedSignal = signal ? AbortSignal.any([signal, connectCtrl.signal]) : connectCtrl.signal;
         let response;
