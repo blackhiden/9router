@@ -105,3 +105,8 @@ debug.log
 merge-mipb.md
 merge-upstream.md
 docs/flowrelease.md
+roadmap-creator.md
+roadmap-worktree.md
+merge-worktrees.sh
+bugfix-creator.md
+bugfix-worktree.md

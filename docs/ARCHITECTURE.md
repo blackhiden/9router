@@ -211,6 +211,28 @@ sequenceDiagram
     Stream->>Usage: extract usage + persist history/log
 ```
 
+### Request Timeout resolution (ROADMAP §2.6)
+
+`src/sse/handlers/chat.js` resolves the connect budget **once per request** and
+passes it down as `requestTimeoutMs`, so executors stay provider-agnostic:
+
+```
+providerOverrides[id].timeoutMs  →  registry transport.timeoutMs
+                                 →  settings.requestTimeoutMs  →  60000
+```
+
+- Single source of truth: `resolveEffectiveTimeoutMs()` in
+  `open-sse/config/requestTimeout.js` (dependency-free, imported by both `src/`
+  and `open-sse/`).
+- Executors apply `requestTimeoutMs ?? this.config?.timeoutMs ??
+  FETCH_CONNECT_TIMEOUT_MS` and keep the existing `clearTimeout` behavior, so the
+  budget covers **time to first response headers only** — not total stream
+  duration and not TTFT.
+- The model-test probe (`src/app/api/models/test/ping.js`) derives its abort
+  budget from the same effective value plus a 2 s grace, so it is never the
+  tighter of the two when the user raises the setting.
+- Full index of files, tests, and merge rules: `docs/MERGE-PRESERVATION.md`.
+
 ## Combo + Account Fallback Flow
 
 ```mermaid

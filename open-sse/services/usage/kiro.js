@@ -50,7 +50,6 @@ function parseKiroQuotaData(data) {
 }
 
 export async function getKiroUsage(accessToken, providerSpecificData, proxyOptions = null) {
-  const identityHeaders = buildKiroIdentityHeaders({ accessToken, providerSpecificData });
   const authMethod = providerSpecificData?.authMethod || "builder-id";
   // API-key Kiro connections authenticate the quota API the same way the chat
   // executor does: a bearer token plus a `tokentype: API_KEY` header so
@@ -60,6 +59,9 @@ export async function getKiroUsage(accessToken, providerSpecificData, proxyOptio
   const isExternalIdp = authMethod === "external_idp";
   const apiKeyHeaders = isApiKey ? { tokentype: "API_KEY" } : {};
   const externalIdpHeaders = isExternalIdp ? { TokenType: "EXTERNAL_IDP" } : {};
+  // Same identity as inference on every attempt, so the quota call passes Kiro's
+  // client-version gate too (#5613).
+  const identityHeaders = buildKiroIdentityHeaders({ accessToken, providerSpecificData });
 
   // For api-key auth, never inject the shared default placeholder profileArn —
   // CodeWhisperer 403s a request whose profileArn isn't owned by the key's

@@ -91,6 +91,10 @@ export default function ProfilePage() {
   });
   const [proxyStatus, setProxyStatus] = useState({ type: "", message: "" });
   const [proxyLoading, setProxyLoading] = useState(false);
+  // Request Timeout (ROADMAP §2.6) — system-wide connect budget for upstream calls.
+  const [timeoutForm, setTimeoutForm] = useState({ requestTimeoutMs: "" });
+  const [timeoutStatus, setTimeoutStatus] = useState({ type: "", message: "" });
+  const [timeoutLoading, setTimeoutLoading] = useState(false);
   const [proxyTestLoading, setProxyTestLoading] = useState(false);
 
   const [isRemoteHost, setIsRemoteHost] = useState(false);
@@ -134,6 +138,7 @@ export default function ProfilePage() {
           outboundProxyUrl: data?.outboundProxyUrl || "",
           outboundNoProxy: data?.outboundNoProxy || "",
         });
+        setTimeoutForm({ requestTimeoutMs: String(data?.requestTimeoutMs ?? "") });
         setLoading(false);
       })
       .catch((err) => {
@@ -171,6 +176,44 @@ export default function ProfilePage() {
       setProxyLoading(false);
     }
   };
+
+  const updateRequestTimeout = async (e) => {
+    e.preventDefault();
+    setTimeoutStatus({ type: "", message: "" });
+
+    // UX-only check — the API is the real gate (see /api/settings PATCH).
+    const raw = String(timeoutForm.requestTimeoutMs).trim();
+    const value = Number(raw);
+    if (!/^\d+$/.test(raw) || !Number.isInteger(value) || value < 1000 || value > 600000) {
+      setTimeoutStatus({
+        type: "error",
+        message: "Enter a whole number of milliseconds between 1000 and 600000.",
+      });
+      return;
+    }
+
+    setTimeoutLoading(true);
+    try {
+      const res = await fetch("/api/settings", {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ requestTimeoutMs: value }),
+      });
+      const data = await res.json();
+      if (res.ok) {
+        setSettings((prev) => ({ ...prev, ...data }));
+        setTimeoutForm({ requestTimeoutMs: String(data.requestTimeoutMs ?? value) });
+        setTimeoutStatus({ type: "success", message: "Request timeout saved" });
+      } else {
+        setTimeoutStatus({ type: "error", message: data.error || "Failed to save request timeout" });
+      }
+    } catch {
+      setTimeoutStatus({ type: "error", message: "An error occurred" });
+    } finally {
+      setTimeoutLoading(false);
+    }
+  };
+
 
   const testOutboundProxy = async () => {
     if (settings.outboundProxyEnabled !== true) return;
@@ -1638,6 +1681,54 @@ export default function ProfilePage() {
             )}
           </div>
         </Card>
+
+        {/* Request Timeout */}
+        <Card>
+          <div className="flex items-center gap-3 mb-4">
+            <div className="p-2 rounded-lg bg-amber-500/10 text-amber-500 shrink-0">
+              <span className="material-symbols-outlined text-[20px]">timer</span>
+            </div>
+            <h3 className="text-base sm:text-lg font-semibold">Request Timeout</h3>
+          </div>
+
+          <form onSubmit={updateRequestTimeout} className="flex flex-col gap-4">
+            <div className="flex flex-col gap-2">
+              <label className="font-medium text-sm sm:text-base">Default timeout (ms)</label>
+              <Input
+                type="number"
+                min={1000}
+                max={600000}
+                step={1}
+                placeholder="60000"
+                value={timeoutForm.requestTimeoutMs}
+                onChange={(e) => setTimeoutForm({ requestTimeoutMs: e.target.value })}
+                disabled={loading || timeoutLoading}
+              />
+              <p className="text-xs sm:text-sm text-text-muted">
+                How long to wait for the provider&apos;s <strong>first response</strong> before giving up
+                (1,000–600,000 ms). This does not limit the total duration of a stream. Providers can
+                override it on their own page; registry-specific values still apply when no override is set.
+              </p>
+            </div>
+
+            <div className="pt-2 border-t border-border/50 flex flex-col sm:flex-row items-stretch sm:items-center gap-2">
+              <Button type="submit" variant="primary" loading={timeoutLoading} className="w-full sm:w-auto">
+                Save
+              </Button>
+            </div>
+
+            {timeoutStatus.message && (
+              <p
+                className={`text-xs sm:text-sm ${
+                  timeoutStatus.type === "error" ? "text-red-500" : "text-green-500"
+                } pt-2 border-t border-border/50`}
+              >
+                {timeoutStatus.message}
+              </p>
+            )}
+          </form>
+        </Card>
+
 
         {/* Observability Settings */}
         <Card>

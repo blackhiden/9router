@@ -2,6 +2,12 @@ import { NextResponse } from "next/server";
 import { getSettings, updateSettings } from "@/lib/localDb";
 import { PROVIDERS } from "open-sse/config/providers.js";
 import { resolveProviderAlias } from "open-sse/services/model.js";
+import {
+  parseRequestTimeoutMs,
+  requestTimeoutErrorMessage,
+  normalizeRequestTimeoutMs,
+  REQUEST_TIMEOUT_DEFAULT_MS,
+} from "open-sse/config/requestTimeout.js";
 
 export const dynamic = "force-dynamic";
 
@@ -23,10 +29,20 @@ const BLOCKED_HEADERS = new Set([
 
 /**
  * Validate + normalize an override payload. Returns { override } or { error }.
- * An override with no headers is normalized to null (= delete).
+ * An override with no headers and no timeout is normalized to null (= delete).
+ *
+ * `headers` and `timeoutMs` are independent: a payload carrying only one of them
+ * must preserve the other, so the caller merges onto the stored override instead
+ * of replacing it.
  */
-function normalizeOverride({ headers }) {
+function normalizeOverride({ headers, timeoutMs }) {
   const out = {};
+
+  // A payload that names neither field keeps the original "empty override → delete"
+  // contract, so the UI can clear a provider by PUTting `{}`.
+  if (headers === undefined && timeoutMs === undefined) {
+    return { override: null };
+  }
 
   if (headers !== undefined && headers !== null) {
     if (typeof headers !== "object" || Array.isArray(headers)) {
@@ -55,7 +71,20 @@ function normalizeOverride({ headers }) {
     if (Object.keys(clean).length) out.headers = clean;
   }
 
-  return { override: Object.keys(out).length ? out : null };
+  // Per-provider connect timeout. `null`/"" = explicit clear; absent = untouched.
+  if (timeoutMs !== undefined) {
+    if (timeoutMs === null || timeoutMs === "") {
+      out.clearTimeout = true;
+    } else {
+      const parsed = parseRequestTimeoutMs(timeoutMs);
+      if (!parsed.ok) {
+        return { error: requestTimeoutErrorMessage(parsed.reason) };
+      }
+      out.timeoutMs = parsed.value;
+    }
+  }
+
+  return { override: out };
 }
 
 async function readOverrides() {
@@ -71,12 +100,18 @@ export async function GET(request, { params }) {
     const { id } = await params;
     // URL may use an alias (gcli, cc…) — key everything by canonical registry id
     const canonical = resolveProviderAlias(id);
-    const override = (await readOverrides())[canonical] || {};
+    const settings = await getSettings();
+    const override = (settings.providerOverrides || {})[canonical] || {};
     // Built-in headers come straight from the registry transport — single source of
     // truth, so the UI pre-fills exactly what this provider sends upstream.
+    // builtinTimeoutMs/systemTimeoutMs let the UI show the value actually in force
+    // when the toggle is OFF instead of guessing it.
     return NextResponse.json({
       headers: override.headers || {},
       builtinHeaders: PROVIDERS[canonical]?.headers || {},
+      timeoutMs: override.timeoutMs ?? null,
+      builtinTimeoutMs: PROVIDERS[canonical]?.timeoutMs ?? null,
+      systemTimeoutMs: normalizeRequestTimeoutMs(settings.requestTimeoutMs, REQUEST_TIMEOUT_DEFAULT_MS),
     });
   } catch (error) {
     console.log("Error getting provider overrides:", error);
@@ -85,8 +120,9 @@ export async function GET(request, { params }) {
 }
 
 /**
- * PUT /api/providers/[id]/overrides — body: { headers: {name: value} }
- * Empty payload clears the override.
+ * PUT /api/providers/[id]/overrides — body: { headers?: {name: value}, timeoutMs?: number|null }
+ * Empty payload clears the override. Fields are MERGED, never replaced, so a
+ * timeout-only save cannot drop the user's custom headers (and vice versa).
  */
 export async function PUT(request, { params }) {
   try {
@@ -97,12 +133,28 @@ export async function PUT(request, { params }) {
     if (error) {
       return NextResponse.json({ error }, { status: 400 });
     }
+
     const current = await readOverrides();
+    const existing = current[canonical] || {};
+    // Merge: a field absent from this payload keeps its stored value.
+    // `override === null` means "clear this provider's override entirely".
+    const merged = override === null ? {} : { ...existing };
+    if (override?.headers !== undefined) {
+      if (Object.keys(override.headers).length) merged.headers = override.headers;
+      else delete merged.headers;
+    }
+    if (override?.timeoutMs !== undefined) merged.timeoutMs = override.timeoutMs;
+    else if (override?.clearTimeout) delete merged.timeoutMs;
+
     const next = { ...current };
-    if (override) next[canonical] = override;
+    if (Object.keys(merged).length) next[canonical] = merged;
     else delete next[canonical];
+
     await updateSettings({ providerOverrides: next });
-    return NextResponse.json({ headers: override?.headers || {} });
+    return NextResponse.json({
+      headers: merged.headers || {},
+      timeoutMs: merged.timeoutMs ?? null,
+    });
   } catch (error) {
     console.log("Error saving provider overrides:", error);
     return NextResponse.json({ error: "Failed to save overrides" }, { status: 500 });
