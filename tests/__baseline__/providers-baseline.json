@@ -1533,8 +1533,10 @@
         "auth": {
           "combined": true,
           "header": "x-api-key",
-          "scheme": "raw"
-        }
+          "scheme": "raw",
+          "anthropicVersion": true
+        },
+        "thinkingFormat": "claude-adaptive"
       },
       {
         "format": "openai-responses",
