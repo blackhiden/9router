@@ -1,14 +1,22 @@
 import { createHash } from "crypto";
+import {
+  KIRO_IDE_VERSION,
+  KIRO_SDK_VERSION,
+  KIRO_AGENT_OS,
+  KIRO_AGENT_OS_VERSION,
+  KIRO_NODE_VERSION,
+  KIRO_SDK_CLIENTS,
+} from "../config/kiroClient.js";
 
-export const KIRO_IDE_VERSION = "1.4.154";
-export const KIRO_SDK_VERSION = "1.0.0";
-export const KIRO_AGENT_OS = "windows";
-export const KIRO_AGENT_OS_VERSION = "10.0.26200";
-export const KIRO_NODE_VERSION = "22.21.1";
-
-const CLIENTS = {
-  streaming: { api: "codewhispererstreaming", metrics: "E" },
-  runtime: { api: "codewhispererruntime", metrics: "N,E" },
+// Re-export the identity constants so existing fork callers can keep importing
+// them from this module while the values live in one upstream-owned config file.
+export {
+  KIRO_IDE_VERSION,
+  KIRO_SDK_VERSION,
+  KIRO_AGENT_OS,
+  KIRO_AGENT_OS_VERSION,
+  KIRO_NODE_VERSION,
+  KIRO_SDK_CLIENTS,
 };
 
 /**
@@ -16,8 +24,8 @@ const CLIENTS = {
  * The machineId is a sha256 digest of the account's most stable identifier,
  * so no raw credential reaches a header.
  *
- * @param {object} [credentials]
- * @param {"runtime" | "streaming"} [client="runtime"]
+ * @param {object} [credentials] { accessToken, refreshToken, apiKey, providerSpecificData }
+ * @param {"streaming"|"runtime"} [client] AWS SDK client the call belongs to
  * @returns {{ "User-Agent": string, "X-Amz-User-Agent": string }}
  */
 export function buildKiroIdentityHeaders(credentials, client = "runtime") {
@@ -29,11 +37,14 @@ export function buildKiroIdentityHeaders(credentials, client = "runtime") {
     || credentials?.accessToken
     || "kiro-anonymous";
   const machineId = createHash("sha256").update(String(seed)).digest("hex");
-  const { api, metrics } = CLIENTS[client] || CLIENTS.runtime;
+  const { api, metrics } = KIRO_SDK_CLIENTS[client] || KIRO_SDK_CLIENTS.runtime;
   const identity = `KiroIDE-${KIRO_IDE_VERSION}-${machineId}`;
+
   return {
     "User-Agent":
-      `aws-sdk-js/${KIRO_SDK_VERSION} ua/2.1 os/${KIRO_AGENT_OS}#${KIRO_AGENT_OS_VERSION} lang/js md/nodejs#${KIRO_NODE_VERSION} ` +
+      `aws-sdk-js/${KIRO_SDK_VERSION} ua/2.1 ` +
+      `os/${KIRO_AGENT_OS}#${KIRO_AGENT_OS_VERSION} ` +
+      `lang/js md/nodejs#${KIRO_NODE_VERSION} ` +
       `api/${api}#${KIRO_SDK_VERSION} m/${metrics} ${identity}`,
     "X-Amz-User-Agent": `aws-sdk-js/${KIRO_SDK_VERSION} ${identity}`,
   };
