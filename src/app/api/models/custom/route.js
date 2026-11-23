@@ -42,7 +42,6 @@ function sanitizeUpstreamModelId(upstreamModelId) {
   if (!trimmed || trimmed.length > 256 || /[\r\n\0]/.test(trimmed)) return null;
   return trimmed;
 }
-}
 
 // GET /api/models/custom - List all custom models
 export async function GET() {
