@@ -39,7 +39,8 @@ COPY . ./
 # Docker build before `next build`. See AGENTS.md §8 + scripts/verify-no-undef.mjs.
 RUN node scripts/verify-no-undef.mjs
 ENV NEXT_TELEMETRY_DISABLED=1
-RUN npm run build
+RUN --mount=type=cache,target=/root/.npm \
+  npm run build
 
 # https://github.com/decolua/9router/issues/5245
 # wreq-js and playwright-core are lazy runtime dependencies (loaded by
