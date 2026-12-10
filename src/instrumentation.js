@@ -8,10 +8,12 @@ export async function register() {
     const { installCatalogSource } = await import("open-sse/providers/catalogOverride.js");
     await installCatalogSource();
 
-    // Dashboard-edited per-model capabilities (Vision / Reasoning) must reach
-    // capability resolution, not just the badge in the UI.
+    // Dashboard-edited per-model overrides and custom-model declarations are
+    // both server-only capability sources for the request-time resolver.
     const { installModelCapOverrides } = await import("@/lib/modelCaps/overrides.js");
     await installModelCapOverrides();
+    const { installCustomCapsSource } = await import("open-sse/providers/customCapsOverride.js");
+    await installCustomCapsSource();
 
     const { startModelCatalogSync } = await import("@/lib/modelCatalog/sync.js");
     startModelCatalogSync();
