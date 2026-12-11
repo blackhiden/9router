@@ -467,7 +467,7 @@ if (
   const executeWithPoolFallback = async (attempt = 0) => {
     let result;
     try {
-      result = await executor.execute({ model, body: translatedBody, stream, credentials, providerSessionId: sessionSeed, clientTool, signal: streamController.signal, log, proxyOptions, providerOverrides, requestTimeoutMs });
+      result = await executor.execute({ model, body: translatedBody, stream, clientRequestedStreaming, credentials, providerSessionId: sessionSeed, clientTool, signal: streamController.signal, log, proxyOptions, providerOverrides, requestTimeoutMs });
     } catch (error) {
       if (error?.poolScoped && typeof resolveProxyConfig === "function" && attempt < MAX_POOL_RETRIES) {
         if (await tryNextPool(error.poolScoped, error.message)) return executeWithPoolFallback(attempt + 1);
@@ -581,6 +581,7 @@ if (
             model,
             body: translatedBody,
             stream,
+            clientRequestedStreaming,
             credentials,
             providerSessionId: sessionSeed,
             clientTool,

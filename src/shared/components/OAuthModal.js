@@ -27,6 +27,8 @@ const DEVICE_CODE_PROVIDERS = [
   "nous",
   "minimax-code",
   "minimax-code-global",
+  "opencode-go",
+  "opencode-zen",
 ];
 
 const oauthProxyPoolStorageKey = (providerId) => `9router.oauthProxyPool.${providerId}`;
@@ -400,7 +402,7 @@ export default function OAuthModal({ isOpen, provider, providerInfo, onSuccess, 
       }
 
       // Device code flow providers (must match oauth providers with flowType: "device_code")
-if (DEVICE_CODE_PROVIDERS.includes(provider)) {
+      if (DEVICE_CODE_PROVIDERS.includes(provider)) {
         setIsDeviceCode(true);
         setStep("waiting");
 
@@ -957,7 +959,7 @@ if (DEVICE_CODE_PROVIDERS.includes(provider)) {
             {authMode === "paste-token" && PASTE_TOKEN_PROVIDERS[provider] && (
               <div className="space-y-3">
                 {ideStatus && !ideStatus.installed && (
-                  <div className={`px-3 py-2 rounded-lg text-sm ${PASTE_TOKEN_PROVIDERS[provider].ideOptional ? "bg-blue-500/10 text-blue-700 dark:text-blue-300" : "bg-yellow-500/10 text-yellow-700 dark:text-yellow-300"}`}>
+                  <div className={`px-3 py-2 rounded-lg text-sm ${PASTE_TOKEN_PROVIDERS[provider].ideOptional ? "bg-blue-500/10 text-blue-700 dark:text-blue-300" : "bg-yellow-500/10 text-yellow-600 dark:text-yellow-300"}`}>
                     {PASTE_TOKEN_PROVIDERS[provider].ideName} IDE not detected.
                     {PASTE_TOKEN_PROVIDERS[provider].ideOptional
                       ? " You can still grab the token from DevTools."
