@@ -14,7 +14,9 @@ import { fileURLToPath } from "node:url";
 import { dirname, join } from "node:path";
 
 const here = dirname(fileURLToPath(import.meta.url));
-const lock = JSON.parse(readFileSync(join(here, "..", "..", "package-lock.json"), "utf8"));
+const root = join(here, "..", "..");
+const lock = JSON.parse(readFileSync(join(root, "package-lock.json"), "utf8"));
+const packageJson = JSON.parse(readFileSync(join(root, "package.json"), "utf8"));
 
 describe("package-lock.json is npm-10-compatible (Docker npm ci)", () => {
   it("keeps the top-level @emnapi/core entry npm 10 requires", () => {
@@ -27,5 +29,11 @@ describe("package-lock.json is npm-10-compatible (Docker npm ci)", () => {
 
   it("stays on lockfileVersion 3", () => {
     expect(lock.lockfileVersion).toBe(3);
+  });
+
+  it("keeps the DOMPurify dependency and security override aligned for npm ci", () => {
+    const dependencyRange = packageJson.dependencies.dompurify;
+    expect(packageJson.overrides.dompurify).toBe(dependencyRange);
+    expect(lock.packages?.[""].dependencies.dompurify).toBe(dependencyRange);
   });
 });

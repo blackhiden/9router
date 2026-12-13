@@ -127,7 +127,7 @@ re-verify after.
 | **Freebuff provider** | `open-sse/executors/freebuff.js`, `open-sse/providers/registry/freebuff.js`, `open-sse/services/usage/freebuff.js`, `src/lib/oauth/providers/freebuff.js`, `public/providers/freebuff.png`, and its entries in `open-sse/executors/index.js` + `open-sse/providers/registry/index.js` |
 | **Proxy-pool fitness** | `open-sse/services/proxyPoolFitness.js`, `open-sse/services/poolGeo.js`, `src/lib/network/poolEgressProbe.js`, `src/lib/network/stateSweeper.js`, `src/app/(dashboard)/dashboard/proxy-fitness/`, `src/app/api/proxy-pools/**` |
 | **Docker hardening** | `Dockerfile`: digest-pinned `NODE_IMAGE`, tracked `package-lock.json`, `npm ci`, `HEALTHCHECK`. `.github/workflows/docker-publish.yml`. |
-| **dompurify security override** | `package.json` `overrides.dompurify` + the direct `dompurify` dependency |
+| **dompurify security override** | `package.json` `overrides.dompurify` + direct dependency at the same range (npm `ci` rejects a conflicting direct range) |
 | **MIBP branding** | `README.md`, `docker-compose.yml`, `.env.example`, the `MIBP Edition` link in `src/app/(dashboard)/dashboard/profile/page.js` |
 | **Cline free-tier models** | `open-sse/providers/registry/cline.js` `authModes: ["oauth","apikey"]` + `cline-free/*` models; `open-sse/shared/clineAuth.js` product headers |
 | **Request Timeout (system + per-provider)** | `open-sse/config/requestTimeout.js` (contract), `settingsRepo.js` `requestTimeoutMs`, `overrides/route.js` `timeoutMs`, `chat.js`/`chatCore.js` threading, the four executors' `requestTimeoutMs ?? …` line, `ping.js` probe budget, Profile + `CustomConfigCard.js` UI. **Full index: `docs/MERGE-PRESERVATION.md`** |
