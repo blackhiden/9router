@@ -106,7 +106,7 @@ complete index.
 | **Proxy-pool fitness** | `open-sse/services/proxyPoolFitness.js`, `open-sse/services/poolGeo.js`, `src/lib/network/poolEgressProbe.js`, `src/lib/network/stateSweeper.js`, `src/app/(dashboard)/dashboard/proxy-fitness/`, `src/app/api/proxy-pools/**` |
 | **Docker hardening** | `Dockerfile` (digest-pinned `NODE_IMAGE`, tracked lockfile, `npm ci`, `HEALTHCHECK`, `verify-no-undef.mjs`), `.github/workflows/docker-publish.yml` |
 | **npm-10 lockfile** | `package-lock.json`, `scripts/verify-lockfile-npm10.mjs` |
-| **dompurify security override** | `package.json` `overrides.dompurify` + direct dependency |
+| **dompurify security override** | `package.json` `overrides.dompurify` + direct dependency at the same range (npm `ci` rejects a conflicting direct range) |
 | **MIBP branding** | `README.md`, `docker-compose.yml`, `.env.example`, MIBP Edition link in `profile/page.js` |
 | **Cline free-tier models** | `open-sse/providers/registry/cline.js` (`authModes: ["oauth","apikey"]`, `cline-free/*`), `open-sse/shared/clineAuth.js` |
 | **Kiro identity in refresh logs** | `formatKiroAccountLabel` + `account` threading in `open-sse/services/tokenRefresh*`, `open-sse/executors/kiro.js`, `open-sse/services/kiroModels.js` |

@@ -1,23 +1,34 @@
 "use client";
 
-// Per-API-key access control on the Endpoint page.
-// "Restrict access" toggle per key; when on, the key may call only the listed
-// combos/models. At most PREVIEW_LIMIT entries are shown inline as removable
-// badges; the rest live behind "+N more" so a "select all" cannot overflow the
-// key row. Entries are picked with the same shared ModelSelectModal the combo
-// editor uses (combos first, then models).
 import { useState } from "react";
+import { createPortal } from "react-dom";
 import PropTypes from "prop-types";
-import { Toggle, ModelSelectModal, Modal, Button } from "@/shared/components";
-import { KEY_ACCESS_MAX_ENTRIES } from "@/shared/constants/keyAccess.js";
-import { addAllowEntries, removeAllowEntries } from "@/shared/utils/keyAccess.js";
+import { Button, ModelSelectModal, SegmentedControl } from "@/shared/components";
+import { updateSelection } from "./keyAccessDraft";
+import styles from "./KeyEditor.module.css";
 
-const PREVIEW_LIMIT = 3;
+const SCOPES = [
+  { value: "all", label: "All models" },
+  { value: "selected", label: "Selected only" },
+];
 
-export default function KeyAccessControls({ apiKey, onChange, onRequestRestrict }) {
-  const access = apiKey.access || { restricted: false, allow: [] };
-  const [pickerOpen, setPickerOpen] = useState(false);
-  const [listOpen, setListOpen] = useState(false);
+export function KeyAccessSummary({ access, onEdit }) {
+  const count = access?.allow?.length || 0;
+  const denied = access?.restricted && count === 0;
+  return (
+    <button
+      type="button"
+      className={`text-xs hover:underline ${denied ? "font-medium text-danger" : "text-text-muted hover:text-text-main"}`}
+      onClick={onEdit}
+      title={count ? access.allow.join(", ") : "Edit model access"}
+    >
+      {!access?.restricted ? "All models" : denied ? "No models allowed" : `Selected only · ${count}`}
+    </button>
+  );
+}
+
+// Draft only. Nothing changes on the server until the key editor is saved.
+export default function KeyAccessControls({ access, onChange, pickerOpen, setPickerOpen }) {
   const [activeProviders, setActiveProviders] = useState([]);
   const [modelAliases, setModelAliases] = useState({});
 
@@ -33,148 +44,77 @@ export default function KeyAccessControls({ apiKey, onChange, onRequestRestrict 
     }
   };
 
-  const setAllow = (allow) => onChange({ restricted: true, allow });
-
-  // Batch add/remove so "select all" (one call per model in the picker) cannot
-  // act on a stale allow list and drop all but the last selection.
-  const addMany = (models) => {
-    const values = (Array.isArray(models) ? models : [models]).map((m) => m?.value).filter(Boolean);
-    if (values.length === 0) return;
-    const next = addAllowEntries(access.allow, values);
-    if (next.length !== access.allow.length) setAllow(next);
+  const select = (models, selected) => {
+    onChange({ restricted: true, allow: updateSelection(access.allow, models, selected) });
   };
-
-  const removeMany = (models) => {
-    const values = (Array.isArray(models) ? models : [models]).map((m) => m?.value ?? m).filter(Boolean);
-    if (values.length === 0) return;
-    const next = removeAllowEntries(access.allow, values);
-    if (next.length !== access.allow.length) setAllow(next);
-  };
-
-  const remove = (value) => removeMany([value]);
-  const atLimit = access.allow.length >= KEY_ACCESS_MAX_ENTRIES;
-  const visible = access.allow.slice(0, PREVIEW_LIMIT);
-  const hiddenCount = access.allow.length - visible.length;
-
-  const renderChip = (entry) => (
-    <span
-      key={entry}
-      className="flex min-w-0 max-w-[240px] items-center gap-1 rounded-xl border border-primary/30 bg-primary/10 px-2 py-0.5 font-mono text-xs text-text-main"
-    >
-      <span className="truncate" title={entry}>{entry}</span>
-      <button
-        onClick={() => remove(entry)}
-        className="shrink-0 rounded text-text-muted hover:text-red-500"
-        title={`Remove ${entry}`}
-        aria-label={`Remove ${entry}`}
-      >
-        <span className="material-symbols-outlined leading-none" style={{ fontSize: "12px" }}>close</span>
-      </button>
-    </span>
-  );
 
   return (
-    <div className="mt-2 min-w-0" data-testid="key-access">
-      <Toggle
-        size="sm"
-        checked={access.restricted}
-        label="Restrict access"
-        onChange={(checked) => (checked ? onRequestRestrict() : onChange({ restricted: false, allow: access.allow }))}
-      />
+    <div className="flex flex-col gap-3 border-t border-border pt-4" data-testid="key-access">
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <span className="text-sm font-medium text-text-main">Model access</span>
+        <SegmentedControl
+          size="sm"
+          ariaLabel="Model access"
+          options={SCOPES}
+          value={access.restricted ? "selected" : "all"}
+          onChange={(scope) => onChange({ ...access, restricted: scope === "selected" })}
+          className={styles.segments}
+        />
+      </div>
       {access.restricted && (
-        <div className="mt-2 flex min-w-0 flex-wrap items-center gap-1.5">
+        <div className="flex flex-wrap items-center gap-1.5">
           {access.allow.length === 0 && (
-            <span className="text-xs text-orange-500">No combos or models allowed — this key can call nothing.</span>
-          )}
-          {visible.map(renderChip)}
-          {hiddenCount > 0 && (
-            <button
-              onClick={() => setListOpen(true)}
-              className="rounded-xl border border-primary/30 bg-primary/5 px-2 py-0.5 text-xs font-medium text-primary hover:bg-primary/10"
-              title={`Show all ${access.allow.length} allowed entries`}
-              aria-haspopup="dialog"
-            >
-              +{hiddenCount} more
-            </button>
-          )}
-          <button
-            onClick={openPicker}
-            className="flex items-center gap-0.5 rounded-xl border border-dashed border-black/10 px-2 py-0.5 text-xs font-medium text-primary hover:border-primary/50 dark:border-white/10"
-          >
-            <span className="material-symbols-outlined leading-none" style={{ fontSize: "14px" }}>add</span>
-            Add combo or model
-          </button>
-          {atLimit && (
-            <span className="text-xs text-orange-500">Limit of {KEY_ACCESS_MAX_ENTRIES} entries reached.</span>
-          )}
-        </div>
-      )}
-
-      <Modal
-        isOpen={listOpen}
-        onClose={() => setListOpen(false)}
-        title={`Allowed for "${apiKey.name}"`}
-        size="lg"
-        footer={
-          <>
-            <Button variant="ghost" onClick={() => setListOpen(false)}>Close</Button>
-            <Button
-              icon="add"
-              onClick={() => {
-                setListOpen(false);
-                openPicker();
-              }}
-            >
-              Add combo or model
-            </Button>
-          </>
-        }
-      >
-        <div className="space-y-1.5">
-          {access.allow.length === 0 && (
-            <p className="text-xs text-orange-500">No combos or models allowed — this key can call nothing.</p>
+            <p role="status" className="w-full text-xs text-warning">
+              No combos or models selected. This key will not be able to make requests.
+            </p>
           )}
           {access.allow.map((entry) => (
-            <div key={entry} className="flex items-center justify-between gap-3 rounded-lg border border-border-subtle px-3 py-1.5">
-              <span className="min-w-0 truncate font-mono text-xs text-text-main" title={entry}>{entry}</span>
+            <span key={entry} className="flex max-w-full items-center gap-1 rounded-xl bg-brand-500/10 pl-2.5 font-mono text-xs text-text-main">
+              <span className="break-all">{entry}</span>
               <button
-                onClick={() => remove(entry)}
-                className="shrink-0 rounded p-1 text-text-muted hover:text-red-500"
-                title={`Remove ${entry}`}
+                type="button"
+                onClick={() => select([{ value: entry }], false)}
+                className="grid size-7 shrink-0 place-items-center rounded-full text-text-muted hover:text-danger"
                 aria-label={`Remove ${entry}`}
               >
-                <span className="material-symbols-outlined leading-none" style={{ fontSize: "16px" }}>close</span>
+                <span aria-hidden="true" className="material-symbols-outlined text-[16px]">close</span>
               </button>
-            </div>
+            </span>
           ))}
+          <Button size="sm" variant="secondary" icon="add" onClick={openPicker}>
+            Add combo or model
+          </Button>
         </div>
-      </Modal>
-
-      {pickerOpen && (
+      )}
+      {/* The picker must be outside the inert, scrollable parent dialog. */}
+      {pickerOpen && createPortal(
         <ModelSelectModal
-          isOpen={pickerOpen}
+          isOpen
           onClose={() => setPickerOpen(false)}
-          onSelect={(model) => addMany([model])}
-          onSelectBatch={addMany}
-          onDeselect={(model) => removeMany([model])}
-          onDeselectBatch={removeMany}
+          onSelect={(model) => select([model], true)}
+          onDeselect={(model) => select([model], false)}
+          onSelectBatch={(models) => select(models, true)}
+          onDeselectBatch={(models) => select(models, false)}
           activeProviders={activeProviders}
           modelAliases={modelAliases}
-          title={`Allowed for "${apiKey.name}"`}
+          title="Allowed combos and models"
           addedModelValues={access.allow}
           closeOnSelect={false}
-        />
+        />,
+        document.body
       )}
     </div>
   );
 }
 
+const accessShape = PropTypes.shape({
+  restricted: PropTypes.bool.isRequired,
+  allow: PropTypes.arrayOf(PropTypes.string).isRequired,
+});
+KeyAccessSummary.propTypes = { access: accessShape, onEdit: PropTypes.func.isRequired };
 KeyAccessControls.propTypes = {
-  apiKey: PropTypes.shape({
-    id: PropTypes.string.isRequired,
-    name: PropTypes.string,
-    access: PropTypes.shape({ restricted: PropTypes.bool, allow: PropTypes.arrayOf(PropTypes.string) }),
-  }).isRequired,
+  access: accessShape.isRequired,
   onChange: PropTypes.func.isRequired,
-  onRequestRestrict: PropTypes.func.isRequired,
+  pickerOpen: PropTypes.bool.isRequired,
+  setPickerOpen: PropTypes.func.isRequired,
 };
