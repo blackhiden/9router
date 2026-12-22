@@ -1,3 +1,5 @@
+import { readProviderCatalogs } from "@/lib/db/repos/connectionsRepo.js";
+import { activeCatalogProviders, catalogModelsByProvider } from "@/shared/utils/selectableModels";
 import { NextResponse } from "next/server";
 import {
   getProviderConnections,
@@ -48,7 +50,7 @@ async function normalizeProxyPoolId(proxyPoolId) {
 }
 
 // GET /api/providers - List all connections
-export async function GET() {
+export async function GET(request) {
   try {
     // Self-heal legacy CodeBuddy Intl OAuth rows that predate identity capture
     // (they show as "Account N" with no email). Runs once per process.
@@ -76,6 +78,10 @@ export async function GET() {
       };
     });
 
+    if (request?.url && new URL(request.url).searchParams.get("include") === "models") {
+      const catalogs = await readProviderCatalogs(activeCatalogProviders(connections));
+      return NextResponse.json({ connections: safeConnections, liveModels: catalogModelsByProvider(catalogs) });
+    }
     return NextResponse.json({ connections: safeConnections });
   } catch (error) {
     console.log("Error fetching providers:", error);
